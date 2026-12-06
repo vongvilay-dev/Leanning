@@ -128,9 +128,15 @@
   <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
     <!-- DASHBOARD -->
     <section id="section-dashboard" class="space-y-6">
-      <div class="bg-gradient-to-r from-classroom-800 via-classroom-600 to-indigo-700 rounded-3xl p-6 sm:p-8 text-white shadow-md">
-        <h1 class="text-2xl sm:text-3xl font-extrabold">ຫ້ອງຮຽນອອນລາຍ ມ.4</h1>
-        <p class="text-blue-100 text-xs sm:text-sm mt-1.5">ເລືອກຫ້ອງຮຽນ ແລະ ວິຊາທີ່ຕ້ອງການສອບເສັງ.</p>
+      <div class="bg-gradient-to-r from-classroom-800 via-classroom-600 to-indigo-700 rounded-3xl p-6 sm:p-8 text-white shadow-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold">ຫ້ອງຮຽນອອນລາຍ ມ.4</h1>
+          <p class="text-blue-100 text-xs sm:text-sm mt-1.5">ເລືອກຫ້ອງຮຽນ ແລະ ວິຊາທີ່ຕ້ອງການສອບເສັງ.</p>
+        </div>
+        <button type="button" onclick="shareClassroomLink()" class="self-start sm:self-center inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs sm:text-sm font-extrabold px-4 py-2.5 rounded-2xl transition shrink-0">
+          <i class="fa-solid fa-share-nodes"></i>
+          <span>ແຊຫ້ອງຮຽນ</span>
+        </button>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -240,7 +246,13 @@
               <button type="button" onclick="setReviewFilter('all')" class="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white">ສະເຫຼີຍທັງໝົດ</button>
               <button type="button" onclick="setReviewFilter('wrong')" class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700">ສະເພາະຂໍ້ທີ່ຜິດ</button>
             </div>
-            <button type="button" onclick="openTeacherPortal()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2 rounded-xl">ເບິ່ງຄະແນນໃນໜ້າຄູ</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="shareExamScore()" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl">
+                <i class="fa-solid fa-share-nodes"></i>
+                <span>ແຊຄະແນນ</span>
+              </button>
+              <button type="button" onclick="openTeacherPortal()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2 rounded-xl">ເບິ່ງຄະແນນໃນໜ້າຄູ</button>
+            </div>
           </div>
         </div>
 
@@ -932,6 +944,61 @@
     }
 
     function setReviewFilter(mode) { reviewFilter = mode; renderQList(); }
+
+    async function sharePayload(title, text, url) {
+      if (navigator.share) {
+        try {
+          await navigator.share({ title, text, url });
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+
+      const combined = url ? `${text}\n${url}` : text;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(combined);
+          showDialog("ຄັດລອກແລ້ວ", "ຄັດລອກຂໍ້ຄວາມ ແລະ ລິ້ງໄປຍັງ Clipboard ແລ້ວ ສາມາດວາງແຊໄດ້ເລີຍ.");
+          return;
+        }
+      } catch (_) {}
+
+      const ta = document.createElement("textarea");
+      ta.value = combined;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showDialog("ຄັດລອກແລ້ວ", "ຄັດລອກຂໍ້ຄວາມ ແລະ ລິ້ງໄປຍັງ Clipboard ແລ້ວ ສາມາດວາງແຊໄດ້ເລີຍ.");
+    }
+
+    function shareClassroomLink() {
+      const shareUrl = window.location.href.startsWith("http") ? window.location.href : "";
+      sharePayload(
+        "ຫ້ອງຮຽນອອນລາຍ ມ.4",
+        "ເຊີນເຂົ້າສອບເສັງ ຫ້ອງຮຽນອອນລາຍ ມ.4 (ຫ້ອງໂຕເທິງ & ຫ້ອງໂຕລຸ່ມ)",
+        shareUrl
+      );
+    }
+
+    function shareExamScore() {
+      const roomTitle = ROOMS_DATA[currentRoomId]?.title || "";
+      const subjectName = ROOMS_DATA[currentRoomId]?.subjects?.[currentSubjectId]?.name || "";
+      const scoreText = document.getElementById("res-score-val")?.textContent || "0/0";
+      const percentText = document.getElementById("res-percent-val")?.textContent || "0%";
+      const stuName = examStudent?.name ? ` (${examStudent.name})` : "";
+      const shareUrl = window.location.href.startsWith("http") ? window.location.href : "";
+
+      sharePayload(
+        "ຄະແນນສອບເສັງ ມ.4",
+        `ຜົນສອບເສັງ${stuName}: ${roomTitle} • ${subjectName} — ໄດ້ ${scoreText} (${percentText})`,
+        shareUrl
+      );
+    }
 
     function bindAntiCheat() {
       document.addEventListener("visibilitychange", () => { if (document.hidden && examActive && !examSubmitted) sendAlert("TAB_SWITCH", "ປ່ຽນແທັບ ຫຼື ຍໍ່ໜ້າຕ່າງ"); });
